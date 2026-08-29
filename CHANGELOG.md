@@ -6,6 +6,99 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.2.1] - 2026-08-29
+
+### Fixed
+- **Table `columnSpan` cells no longer get overlapped by the next cell.**
+  `TableRowDescriptor.Cell()` previously always advanced the column cursor
+  by one, ignoring both a preceding cell's `columnSpan` and any `rowSpan`
+  reaching down from a previous row — a cell placed right after a span
+  silently landed on top of it. The column cursor now tracks reserved
+  columns and skips them automatically.
+- **Row heights now grow to fit tall `rowSpan` cell content.**
+  `Table.GetRowHeights` measured every `rowSpan` cell's content but never
+  fed the result back into its spanned rows' heights, so content taller
+  than the rows it spanned could overflow uncontained. Spanned rows now
+  grow — the extra height distributed evenly across them — to fit.
+- **`rowSpan` groups no longer get truncated across a page break.** The
+  page-break splitter in `DocumentComposer` batched table rows purely by
+  height, with no awareness of `rowSpan` — a group crossing a page boundary
+  was drawn truncated on the first page and never continued, silently
+  dropping the rest of its content on later pages. Row-spanning groups are
+  now kept atomic: either the whole group fits in the current page's
+  remaining space, or the whole group moves to the next page together.
+
+### Changed
+- **`Templates.Modern` redesigned.** Replaced the full-page gradient,
+  sweeping ribbons, and rounded content panel with a full-bleed, two-tone
+  accent rail down the left edge and a quiet dot-grid texture in the
+  bottom-right corner — logo, title, subtitle, body, and footer now sit in
+  one column to the rail's right. See [docs/templates.md](docs/templates.md).
+
+### Added
+- `columnSpan`/`rowSpan` documented in [docs/layout.md](docs/layout.md)
+  (previously present in the API but undocumented).
+- `TableSpanTests.cs` — regression coverage for the three fixes above,
+  including a page-break test verifying a `rowSpan` cell's background is
+  drawn at its full, un-truncated height regardless of where the natural
+  per-row page-split boundary falls.
+- `17_TableSpanShowcase.cs` sample — a category-grouped inventory table
+  demonstrating `columnSpan` banner rows, `rowSpan` category grouping (with
+  automatic column-skipping and row-height growth for a long description),
+  and a `rowSpan` group kept intact across a page break.
+
+---
+
+## [2.2.0] - 2026-07-31
+
+### Added
+- **Predefined page templates** — `Templates.Corporate`, `.Modern`,
+  `.Minimal`, `.Elegant`, and `.Cover`, applied with
+  `page.UseTemplate(template, opts => ...)`, give a branded page background,
+  header, and footer in one call. Every template's color/gradient treatment
+  covers the whole page as one seamless design (not just a header strip),
+  with decorative vector artwork (sweeping ribbon curves, a content-framing
+  rounded panel, a double-rule frame) layered on top via the new
+  `PageDescriptor.DecoratePage(...)`. Fully customizable via `TemplateOptions`
+  (title, subtitle, accent/secondary color, logo, footer text), or build an
+  entirely custom template with `PdfTemplate.Create(...)` using the same
+  public fluent API. See [docs/templates.md](docs/templates.md).
+- **Page decoration** — `PageDescriptor.DecoratePage(Action<VectorCanvas>)`
+  draws vector artwork (rectangles, rounded rectangles, circles, Bézier
+  paths) as a full-page layer between the background and the header/content/
+  footer slots.
+- **Gradient backgrounds** — `PageDescriptor.PageBackgroundGradient(...)`
+  (full-page, mutually exclusive with `PageColor`/`PageBackgroundImage`) and
+  `IContainer.BackgroundGradient(...)` (any container), in
+  `TopToBottom`/`LeftToRight`/`DiagonalTopLeftToBottomRight` directions.
+  Approximated as ~48 solid-color bands — this library has no native PDF
+  shading support.
+- **Background images** — `PageDescriptor.PageBackgroundImage(...)` fills the
+  page edge-to-edge from a PNG/JPEG, with `ImageFit.Cover` (crop to fill) or
+  `ImageFit.Stretch`.
+
+---
+
+## [2.1.0] - 2026-07-30
+
+### Added
+- **Custom font embedding** — `FontFamily.Register(...)` embeds a TrueType font
+  (regular/bold/italic/bold-italic) as a `Type0`/`CIDFontType2` composite font
+  with `Identity-H` encoding, giving full Unicode support beyond the
+  standard-14 fonts' WinAnsiEncoding range. Fonts are embedded once per
+  document with graceful fallback to the closest registered variant. See
+  [docs/custom-fonts.md](docs/custom-fonts.md).
+- **Devanagari-aware rendering** (pure C#, no native dependency) for text
+  drawn through a registered custom font: matra reordering, conjunct
+  ligatures (`half`/`akhn`/`cjct` GSUB features), reph (`rphf`), and
+  below-base/post-base 'ra' forms (`rkrf`).
+
+### Added
+- Test coverage for character-boundary word-breaking of oversized tokens
+  (`WordBreakTests`), formalizing existing `TextBlock` wrapping behaviour.
+
+---
+
 ## [2.0.3] - 2026-07-27
 
 ### Changed

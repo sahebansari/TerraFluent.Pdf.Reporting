@@ -29,12 +29,14 @@ internal sealed class ImageElement : Element
     private readonly bool    _isJpeg;
     private readonly int     _components;  // colour component count (used to choose ColorSpace)
     private readonly double? _maxWidth;    // optional width cap in PDF points; null = fill available width
+    private readonly ImageFit _fit;
 
     /// <param name="filePath">Path to a PNG or JPEG file.</param>
     /// <param name="width">Maximum rendered width in PDF points; null = fill available width.</param>
+    /// <param name="fit">How the image is scaled to fill its box. Defaults to <see cref="ImageFit.Contain"/>.</param>
     /// <exception cref="NotSupportedException">The data is neither PNG nor JPEG.</exception>
-    internal ImageElement(string filePath, double? width = null)
-        : this(File.ReadAllBytes(filePath), width)
+    internal ImageElement(string filePath, double? width = null, ImageFit fit = ImageFit.Contain)
+        : this(File.ReadAllBytes(filePath), width, fit)
     {
     }
 
@@ -42,9 +44,11 @@ internal sealed class ImageElement : Element
     /// <param name="width">Maximum rendered width in PDF points. When set the element reports
     ///   this width during measure, so wrapping in <c>AlignCenter()</c> centres it correctly.
     ///   When null the image fills the full available width.</param>
+    /// <param name="fit">How the image is scaled to fill its box. Defaults to <see cref="ImageFit.Contain"/>.</param>
     /// <exception cref="NotSupportedException">The data is neither PNG nor JPEG.</exception>
-    internal ImageElement(byte[] imageData, double? width = null)
+    internal ImageElement(byte[] imageData, double? width = null, ImageFit fit = ImageFit.Contain)
     {
+        _fit = fit;
         if (IsJpegData(imageData))
         {
             // JPEG: read dimensions only - raw bytes are passed straight to PdfPage
@@ -84,13 +88,33 @@ internal sealed class ImageElement : Element
     // -- Sizing ----------------------------------------------------
 
     /// <summary>
-    /// Scaled draw size within (availW, availH): fill the width (capped at
-    /// <see cref="_maxWidth"/>), and when the resulting height exceeds the
-    /// available height shrink both axes so the aspect ratio is preserved.
+    /// Scaled draw size within (availW, availH), per <see cref="_fit"/>:
+    /// <see cref="ImageFit.Contain"/> fills the width (capped at <see cref="_maxWidth"/>)
+    /// and shrinks both axes together if the resulting height overflows;
+    /// <see cref="ImageFit.Stretch"/> fills the box exactly, ignoring aspect ratio;
+    /// <see cref="ImageFit.Cover"/> scales up uniformly (preserving aspect ratio) until
+    /// both axes are covered, letting one axis overflow the box.
     /// </summary>
     private (double W, double H) ScaledSize(double availW, double availH)
     {
         double aspect = (double)_imgHeight / _imgWidth;
+
+        if (_fit == ImageFit.Stretch)
+            return (availW, availH);
+
+        if (_fit == ImageFit.Cover)
+        {
+            double coverW = availW;
+            double coverH = coverW * aspect;
+            if (coverH < availH)
+            {
+                coverH = availH;
+                coverW = coverH / aspect;
+            }
+            return (coverW, coverH);
+        }
+
+        // Contain
         double w = _maxWidth.HasValue ? Math.Min(availW, _maxWidth.Value) : availW;
         double h = w * aspect;
         if (h > availH)

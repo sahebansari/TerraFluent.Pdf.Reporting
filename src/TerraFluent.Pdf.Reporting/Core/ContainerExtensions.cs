@@ -289,6 +289,25 @@ public static class ContainerExtensions
         return container.SetAndReturnInner(element, element.Inner);
     }
 
+    /// <summary>
+    /// Fills the background with a linear gradient, approximated as many thin solid-color
+    /// bands (this library has no native PDF shading support).
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="startHexColor"/> or <paramref name="endHexColor"/> is null or whitespace.</exception>
+    public static IContainer BackgroundGradient(this IContainer container, string startHexColor, string endHexColor,
+        GradientDirection direction = GradientDirection.TopToBottom)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(startHexColor);
+        ArgumentException.ThrowIfNullOrWhiteSpace(endHexColor);
+        var element = new GradientBackground
+        {
+            Start     = PdfColor.FromHex(startHexColor),
+            End       = PdfColor.FromHex(endHexColor),
+            Direction = direction,
+        };
+        return container.SetAndReturnInner(element, element.Inner);
+    }
+
     /// <summary>Draws a border of the given width and colour.</summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lineWidth"/> is zero or negative.</exception>
     /// <exception cref="ArgumentException"><paramref name="hexColor"/> is null or whitespace.</exception>

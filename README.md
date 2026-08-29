@@ -71,6 +71,12 @@ runtime packages, and no licensing restrictions.
  - **Vector graphics canvas** — lines, rectangles, rounded rectangles, circles, ellipses, arbitrary Bézier paths, polygons, and grid helpers via `container.Canvas()`
  - **Code128 barcodes** — `container.Barcode(...)`, with optional human-readable caption, custom colours, and quiet zone
  - **QR codes** — `container.QrCode(...)`, full ISO/IEC 18004 generator (versions 1-40, error correction levels L/M/Q/H), rendered as vector rectangles
+ - **Custom TrueType font embedding** — `FontFamily.Register(...)` embeds any `.ttf` font as a `Type0`/`CIDFontType2` composite font, full Unicode text support beyond the standard-14 fonts' WinAnsiEncoding range
+ - **Devanagari-aware shaping** — matra reordering, conjunct ligatures, and reph/rakar forms applied automatically for custom fonts, in pure C# with no native dependency
+ - **Predefined templates** — `Templates.Corporate/Modern/Minimal/Elegant/Cover`, applied with `page.UseTemplate(...)`, give a seamless full-page branded background, decorative vector artwork, header, and footer in one call; fully customizable via `TemplateOptions` or `PdfTemplate.Create(...)` for a fully custom template
+ - **Gradient backgrounds** — `PageBackgroundGradient(...)` (full-page) and `BackgroundGradient(...)` (any container), linear gradients in three directions
+ - **Background images** — `PageBackgroundImage(...)` fills the page edge-to-edge with `ImageFit.Cover` or `ImageFit.Stretch`
+ - **Page decoration** — `DecoratePage(...)` layers vector artwork (rounded panels, circles, Bézier curves) over the page background
  - Fluent, composable API
 
 ---
@@ -160,6 +166,8 @@ For complete API reference and detailed guides, visit the [docs](https://github.
 - **[Components & Templates](https://github.com/sahebansari/TerraFluent.Pdf.Reporting/blob/main/docs/components-and-templates.md)** — Reusable components and document templates
 - **[Metadata](https://github.com/sahebansari/TerraFluent.Pdf.Reporting/blob/main/docs/metadata.md)** — Document metadata (Title, Author, Subject, Keywords, Creator)
 - **[Unicode & Character Encoding](https://github.com/sahebansari/TerraFluent.Pdf.Reporting/blob/main/docs/unicode-and-encoding.md)** — WinAnsiEncoding and character coverage
+- **[Custom Fonts & Full Unicode](https://github.com/sahebansari/TerraFluent.Pdf.Reporting/blob/main/docs/custom-fonts.md)** — TrueType font embedding and Devanagari-aware shaping
+- **[Templates](https://github.com/sahebansari/TerraFluent.Pdf.Reporting/blob/main/docs/templates.md)** — Predefined branded templates, gradient/image backgrounds, and building custom templates
 - **[Samples](https://github.com/sahebansari/TerraFluent.Pdf.Reporting/tree/main/samples)** — Complete working examples demonstrating all features
 
 ---

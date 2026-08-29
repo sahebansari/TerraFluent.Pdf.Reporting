@@ -21,6 +21,12 @@ public sealed class PageDescriptor
     internal double MarginLeft   { get; private set; }
 
     internal PdfColor?   BackgroundColor    { get; private set; }
+    internal PdfColor?   GradientStart      { get; private set; }
+    internal PdfColor?   GradientEnd        { get; private set; }
+    internal GradientDirection GradientDir  { get; private set; }
+    internal byte[]?     BackgroundImageData { get; private set; }
+    internal ImageFit    BackgroundImageFit  { get; private set; }
+    internal Action<VectorCanvas>? PageDecoration { get; private set; }
     internal TextStyle   DefaultStyle   { get; private set; } = TextStyle.Default;
 
     // The three slots
@@ -118,14 +124,87 @@ public sealed class PageDescriptor
         return this;
     }
 
-    // -- Page colour -----------------------------------------------
+    // -- Page colour / gradient / image background ------------------
+    //
+    // The three background modes (solid, gradient, image) are mutually
+    // exclusive: whichever is set last wins, and clears the other two —
+    // the same last-call-wins semantics every other single-value setter
+    // on this class already has.
 
     /// <summary>Fills the page background with the given hex colour.</summary>
     /// <exception cref="ArgumentException"><paramref name="hexColor"/> is null or whitespace.</exception>
     public PageDescriptor PageColor(string hexColor)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(hexColor);
-        BackgroundColor = PdfColor.FromHex(hexColor);
+        BackgroundColor     = PdfColor.FromHex(hexColor);
+        GradientStart       = null;
+        GradientEnd         = null;
+        BackgroundImageData = null;
+        return this;
+    }
+
+    /// <summary>
+    /// Fills the page background with a linear gradient, approximated as many thin
+    /// solid-color bands (this library has no native PDF shading support).
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="startHexColor"/> or <paramref name="endHexColor"/> is null or whitespace.</exception>
+    public PageDescriptor PageBackgroundGradient(string startHexColor, string endHexColor,
+        GradientDirection direction = GradientDirection.TopToBottom)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(startHexColor);
+        ArgumentException.ThrowIfNullOrWhiteSpace(endHexColor);
+        GradientStart       = PdfColor.FromHex(startHexColor);
+        GradientEnd         = PdfColor.FromHex(endHexColor);
+        GradientDir         = direction;
+        BackgroundColor     = null;
+        BackgroundImageData = null;
+        return this;
+    }
+
+    /// <summary>Fills the page background edge-to-edge with an image loaded from a file.</summary>
+    /// <exception cref="ArgumentException"><paramref name="filePath"/> is null or whitespace.</exception>
+    /// <exception cref="NotSupportedException">The data is neither PNG nor JPEG.</exception>
+    public PageDescriptor PageBackgroundImage(string filePath, ImageFit fit = ImageFit.Cover)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        return PageBackgroundImage(File.ReadAllBytes(filePath), fit);
+    }
+
+    /// <summary>Fills the page background edge-to-edge with raw PNG or JPEG image bytes.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="imageData"/> is <c>null</c>.</exception>
+    /// <exception cref="NotSupportedException">The data is neither PNG nor JPEG.</exception>
+    public PageDescriptor PageBackgroundImage(byte[] imageData, ImageFit fit = ImageFit.Cover)
+    {
+        ArgumentNullException.ThrowIfNull(imageData);
+        BackgroundImageData = imageData;
+        BackgroundImageFit  = fit;
+        BackgroundColor     = null;
+        GradientStart       = null;
+        GradientEnd         = null;
+        return this;
+    }
+
+    // -- Page decoration ---------------------------------------------
+
+    /// <summary>
+    /// Draws arbitrary vector artwork (shapes, curves, panels) as a layer over the
+    /// page's solid/gradient/image background and under the header/content/footer
+    /// slots — the mechanism the predefined templates use for wave banners,
+    /// content panels, and accent shapes. Coordinates are page-relative,
+    /// top-left origin, spanning the full page regardless of margins.
+    /// <para>
+    /// The callback runs when the page is rendered, so it always sees the page's
+    /// final dimensions — but geometry you compute elsewhere in the same
+    /// configuration call (e.g. matching <see cref="Margin(double, double, double, double)"/>
+    /// to a panel this draws) needs <see cref="Size(double, double)"/> called first,
+    /// same as any other size-dependent page configuration.
+    /// </para>
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="draw"/> is <c>null</c>.</exception>
+    public PageDescriptor DecoratePage(Action<VectorCanvas> draw)
+    {
+        ArgumentNullException.ThrowIfNull(draw);
+        PageDecoration = draw;
         return this;
     }
 

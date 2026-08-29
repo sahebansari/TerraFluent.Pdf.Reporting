@@ -40,6 +40,25 @@ internal sealed class Table : Element
         return cell;
     }
 
+    /// <summary>
+    /// Columns (1-based) that <paramref name="row"/> cannot use because an earlier row's
+    /// cell spans down into it via <c>RowSpan</c>. Used by <see cref="Core.TableRowDescriptor"/>
+    /// to auto-skip reserved columns when placing the next cell.
+    /// </summary>
+    internal HashSet<int> GetColumnsOccupiedByRowSpan(int row)
+    {
+        var occupied = new HashSet<int>();
+        foreach (var cell in Cells)
+        {
+            if (cell.Row < row && cell.Row + cell.RowSpan - 1 >= row)
+            {
+                for (int c = cell.Column; c < cell.Column + cell.ColumnSpan; c++)
+                    occupied.Add(c);
+            }
+        }
+        return occupied;
+    }
+
     // -- Column widths ---------------------------------------------
 
     internal double[] GetColumnWidths(double available)
@@ -86,9 +105,10 @@ internal sealed class Table : Element
             : 0;
         var heights = new double[rowCount];
 
+        // Pass 1: single-row cells establish each row's base height.
         foreach (var cell in Cells)
         {
-            if (cell.RowSpan > 1) continue;  // span cells are sized by the rows they cover, not measured here
+            if (cell.RowSpan > 1) continue;
 
             double cellWidth = 0;
             for (int c = cell.Column - 1; c < cell.Column - 1 + cell.ColumnSpan && c < colWidths.Length; c++)
@@ -100,7 +120,65 @@ internal sealed class Table : Element
                 heights[r] = sz.Height;
         }
 
+        // Pass 2: row-spanning cells grow their spanned rows if their content doesn't
+        // otherwise fit. Smaller spans first so nested/overlapping spans settle sensibly.
+        foreach (var cell in Cells.Where(c => c.RowSpan > 1).OrderBy(c => c.RowSpan))
+        {
+            int startRow = cell.Row - 1;
+            if (startRow < 0 || startRow >= heights.Length) continue;
+            int endRow = Math.Min(startRow + cell.RowSpan - 1, heights.Length - 1);
+
+            double cellWidth = 0;
+            for (int c = cell.Column - 1; c < cell.Column - 1 + cell.ColumnSpan && c < colWidths.Length; c++)
+                cellWidth += colWidths[c];
+
+            var    sz         = cell.Slot.Measure(cellWidth, double.MaxValue, defaultStyle, totalPagesHint);
+            double spannedSum = 0;
+            for (int r = startRow; r <= endRow; r++) spannedSum += heights[r];
+
+            if (sz.Height > spannedSum)
+            {
+                double add = (sz.Height - spannedSum) / (endRow - startRow + 1);
+                for (int r = startRow; r <= endRow; r++) heights[r] += add;
+            }
+        }
+
         return heights;
+    }
+
+    /// <summary>
+    /// For each 0-based row index, the furthest 0-based row reached by any <c>RowSpan</c>
+    /// group that covers it. A row with no spanning cell touching it maps to itself.
+    /// Used by <see cref="Core.DocumentComposer"/> to keep a row-spanning cell's rows
+    /// together on the same page slice when splitting a table across pages.
+    /// </summary>
+    internal int[] GetRowGroupEnds()
+    {
+        int rowCount = Cells.Count > 0 ? Cells.Max(c => c.Row + c.RowSpan - 1) : 0;
+        var reach    = new int[rowCount];
+        for (int r = 0; r < rowCount; r++) reach[r] = r;
+
+        foreach (var cell in Cells)
+        {
+            if (cell.RowSpan <= 1) continue;
+            int r = cell.Row - 1;
+            if (r < 0 || r >= rowCount) continue;
+            int end = Math.Min(r + cell.RowSpan - 1, rowCount - 1);
+            if (end > reach[r]) reach[r] = end;
+        }
+
+        // Resolve transitively: the group starting at r may extend further if a row
+        // within its initial reach is itself the start of an even longer span.
+        var groupEnd = new int[rowCount];
+        for (int r = 0; r < rowCount; r++)
+        {
+            int end = reach[r];
+            for (int k = r + 1; k <= end; k++)
+                if (reach[k] > end) end = reach[k];
+            groupEnd[r] = end;
+        }
+
+        return groupEnd;
     }
 
     // -- Measure ---------------------------------------------------

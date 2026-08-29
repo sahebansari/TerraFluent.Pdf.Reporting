@@ -98,10 +98,13 @@ internal sealed class TextBlock : Element
         }
     }
 
-    private static double TokenWidth(in TextToken t) =>
-        FontMetrics.MeasureWidth(t.Text, t.Style.Size ?? 12,
-            PdfFonts.Resolve(t.Style.Family),
-            t.Style.IsBold ?? false, t.Style.IsItalic ?? false);
+    private static double TokenWidth(in TextToken t)
+    {
+        bool bold = t.Style.IsBold ?? false;
+        bool italic = t.Style.IsItalic ?? false;
+        var font = PdfFonts.ResolveFont(t.Style.Family, bold, italic);
+        return FontMetrics.MeasureWidth(t.Text, t.Style.Size ?? 12, font, bold, italic);
+    }
 
     // -- Line building -----------------------------------------------------
 
@@ -256,12 +259,15 @@ internal sealed class TextBlock : Element
         bool   sb  = token.Style.IsBold  ?? false;
         bool   si  = token.Style.IsItalic ?? false;
         var    sc  = PdfColor.FromHex(sh);
-        var    fam = PdfFonts.Resolve(token.Style.Family);
+        var    font = PdfFonts.ResolveFont(token.Style.Family, sb, si);
 
         double bl = lineY + sf;
-        double tw = FontMetrics.MeasureWidth(token.Text, sf, fam, sb, si);
+        double tw = FontMetrics.MeasureWidth(token.Text, sf, font, sb, si);
 
-        ctx.Page.ShowTextAt(token.Text, x, bl, sf, sc, fam, sb, si);
+        if (font.IsCustom)
+            ctx.Page.ShowTextAtCustomFont(token.Text, x, bl, sf, sc, font.Custom!);
+        else
+            ctx.Page.ShowTextAt(token.Text, x, bl, sf, sc, font.StandardFamily, sb, si);
 
         if (token.Style.IsStrikethrough ?? false)
             decorations.Add(new DecorationStroke(x, bl - sf * 0.35, tw, sc, sf * 0.07));

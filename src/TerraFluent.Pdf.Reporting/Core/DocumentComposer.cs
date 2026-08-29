@@ -355,6 +355,7 @@ public sealed class DocumentComposer : IDocumentContainer
 
                 var colWidths  = table.GetColumnWidths(tableW);
                 var rowHeights = table.GetRowHeights(colWidths, d.DefaultStyle, totalPagesHint);
+                var groupEnds  = table.GetRowGroupEnds();
                 int totalRows  = rowHeights.Length;
                 int dataCount  = Math.Max(0, totalRows - table.HeaderRowCount);
 
@@ -382,27 +383,38 @@ public sealed class DocumentComposer : IDocumentContainer
 
                     while (dr < dataCount)
                     {
-                        int    ar = table.HeaderRowCount + dr;
-                        double rh = ar < rowHeights.Length ? rowHeights[ar] : 0;
+                        // A row-spanning cell's rows are kept together on one page slice
+                        // (otherwise its content would be truncated with no continuation).
+                        int    ar         = table.HeaderRowCount + dr;
+                        int    groupEndAr = ar < groupEnds.Length ? groupEnds[ar] : ar;
+                        double groupH     = 0;
+                        for (int r = ar; r <= groupEndAr; r++)
+                            groupH += r < rowHeights.Length ? rowHeights[r] : 0;
 
-                        if (batchH + rh > avail && batchHasData)
+                        if (batchH + groupH > avail && batchHasData)
                             break;
 
-                        batchH += rh;
-                        batchIndices.Add(ar);
+                        for (int r = ar; r <= groupEndAr; r++)
+                        {
+                            batchH += r < rowHeights.Length ? rowHeights[r] : 0;
+                            batchIndices.Add(r);
+                        }
                         batchHasData = true;
-                        dr++;
+                        dr = groupEndAr - table.HeaderRowCount + 1;
                     }
 
-                    // A single row taller than the page: force it out anyway so
-                    // layout always makes progress.
+                    // A single row (or row-span group) taller than the page: force it
+                    // out anyway so layout always makes progress.
                     if (!batchHasData && dr < dataCount)
                     {
-                        int    ar = table.HeaderRowCount + dr;
-                        double rh = ar < rowHeights.Length ? rowHeights[ar] : 0;
-                        batchH += rh;
-                        batchIndices.Add(ar);
-                        dr++;
+                        int ar         = table.HeaderRowCount + dr;
+                        int groupEndAr = ar < groupEnds.Length ? groupEnds[ar] : ar;
+                        for (int r = ar; r <= groupEndAr; r++)
+                        {
+                            batchH += r < rowHeights.Length ? rowHeights[r] : 0;
+                            batchIndices.Add(r);
+                        }
+                        dr = groupEndAr - table.HeaderRowCount + 1;
                     }
 
                     current.Items.Add(new PlacedItem(
@@ -547,8 +559,7 @@ public sealed class DocumentComposer : IDocumentContainer
     {
         var pdfPage = doc.AddPage(d.PageWidth, d.PageHeight);
 
-        if (d.BackgroundColor.HasValue)
-            pdfPage.AddFilledRect(0, 0, d.PageWidth, d.PageHeight, d.BackgroundColor.Value);
+        PageBackgroundRenderer.Draw(pdfPage, d);
 
         var ctx = new DrawingContext
         {

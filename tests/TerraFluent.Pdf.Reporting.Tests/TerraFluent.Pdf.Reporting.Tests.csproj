@@ -25,4 +25,8 @@
     <ProjectReference Include="..\..\src\TerraFluent.Pdf.Reporting\TerraFluent.Pdf.Reporting.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="TestAssets\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
