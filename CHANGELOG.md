@@ -6,6 +6,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- **PNGs with fewer than 8 bits per pixel can now be embedded.** Indexed PNGs
+  with 1, 2 or 4 bits per pixel were rejected with a `NotSupportedException`,
+  which included the default PNG output of `TerraFluent.Barcode`. Output for
+  PNGs that already worked is unchanged.
+
+### Added
+- Grayscale PNGs without an alpha channel (1, 2, 4 or 8 bits per pixel).
+
+---
+
 ## [2.2.1] - 2026-08-29
 
 ### Fixed

@@ -104,7 +104,7 @@ page.Header().Column(col =>
 
 | Format | Extensions |
 |--------|------------|
-| PNG | `.png` |
+| PNG: RGB and RGBA (8 bits per channel), grayscale and indexed (1, 2, 4 or 8 bits), not interlaced | `.png` |
 | JPEG | `.jpg`, `.jpeg` |
 
 > Files are read from the file-system path supplied at render time.
